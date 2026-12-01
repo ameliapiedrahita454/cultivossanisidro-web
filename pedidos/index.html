@@ -1098,9 +1098,9 @@ function smallBoxSurcharge(items){return items.filter(i=>i.qty<20).length*RECARG
 function orderTotals(o){
   const stems=o.items.reduce((a,i)=>a+i.qty,0);
   const sub=o.items.reduce((a,i)=>a+i.qty*i.unit,0);
-  const recargo=o.charges?o.charges.recargo:smallBoxSurcharge(o.items);
+  const recargo=smallBoxSurcharge(o.items);
   const conserv=o.charges?(o.charges.conservante||0):0;
-  const caja=o.charges?(o.charges.caja!=null?o.charges.caja:o.items.length*CAJA_CHARGE):o.items.length*CAJA_CHARGE;
+  const caja=0; /* la caja solo se cobra como recargo cuando la línea tiene menos de 20 tallos */
   const transporte=o.charges?(+o.charges.transporte||0):0;
   const descuento=Math.min(o.discount||0, sub+recargo+conserv+caja+transporte);
   const total=sub+recargo+conserv+caja+transporte-descuento;
@@ -1756,7 +1756,7 @@ function cartTotals(){
   const recargo=smallBoxSurcharge(DB.session.cart);
   const comidaUnits=DB.session.cart.reduce((a,i)=>a+(i.comida||0),0);
   const conserv=comidaUnits*CONSERVANTE;
-  const caja=DB.session.cart.length*CAJA_CHARGE;
+  const caja=0; /* la caja solo se cobra como recargo cuando la línea tiene menos de 20 tallos */
   return {stems,lines:DB.session.cart.length,sub,recargo,conserv,comidaUnits,caja,total:sub+recargo+conserv+caja};
 }
 function renderCartBar(){
@@ -1790,6 +1790,7 @@ function viewCart(){
       <td><button class="btn btn-danger btn-sm" data-crm="${ix}" aria-label="Eliminar línea">✕</button></td>
     </tr>`;}).join("")}</tbody>
   </table></div></div>
+  ${t.comidaUnits===0?`<div style="margin:16px 0 0;background:#FFF7E6;border:1px solid #F0DFA8;border-radius:12px;padding:12px 16px;font-size:14px;color:var(--forest)">💧 <b>No olvides la comida para tus flores.</b> El conservante ($150 c/u) ayuda a que las hortensias lleguen frescas y duren más días. Te recomendamos agregar <b>al menos una</b> en la columna «Conservante/Comida» de arriba.</div>`:""}
   <div class="grid-3" style="margin-top:18px">
     <div class="card card-pad" style="text-align:center"><small style="color:var(--ink-faint);text-transform:uppercase;letter-spacing:.1em;font-size:11px">Total de tallos</small><div class="serif" style="font-size:30px;color:var(--forest)">${t.stems}</div></div>
     <div class="card card-pad" style="text-align:center"><small style="color:var(--ink-faint);text-transform:uppercase;letter-spacing:.1em;font-size:11px">Total de productos</small><div class="serif" style="font-size:30px;color:var(--forest)">${t.lines}</div></div>
@@ -1798,14 +1799,13 @@ function viewCart(){
   <div class="card card-pad" style="margin-top:14px;max-width:460px;margin-left:auto">
     <div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0"><span>Subtotal flores</span><b>${money(t.sub)}</b></div>
     ${t.recargo?`<div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0;color:var(--warn)"><span>Recargo cajas con menos de 20 tallos</span><b>${money(t.recargo)}</b></div><div style="font-size:12.5px;color:var(--forest);padding:2px 0 6px">Consejo: ${DB.session.cart.filter(i=>i.qty<20).map(i=>{const c=colorById(i.colorId);return `${c?c.name:i.colorId} (+${20-i.qty} tallos)`;}).join(", ")} → al llegar a 20 tallos por caja te ahorras ${money(RECARGO_CAJA_PEQ)} por cada una.</div>`:""}
-    <div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0"><span>Cargo por caja (${t.lines} caja${t.lines!==1?"s":""} × ${money(CAJA_CHARGE)})</span><b>${money(t.caja)}</b></div>
     ${t.conserv?`<div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0"><span>Conservante/Comida (${t.comidaUnits} × ${money(CONSERVANTE)})</span><b>${money(t.conserv)}</b></div>`:""}
     <div style="display:flex;justify-content:space-between;font-size:17px;padding-top:8px;border-top:1.5px solid var(--line);color:var(--forest)"><span><b>Total</b></span><b>${money(t.total)}</b></div>
   </div>
   <div class="next-big"><button class="btn" data-step="3">Siguiente: escribir mis datos →</button><p>Paso 3 de 4 · Todavía no pagas: primero confirmamos disponibilidad por WhatsApp.</p></div>
   <div class="cond-tiles" aria-label="Condiciones del pedido">
     <div class="cond-tile"><span class="cond-ico">10</span><b>Pedido mínimo</b><p><b>${MIN_TALLOS_COLOR} tallos</b> por color. Con 20 o más tallos por caja no hay recargo.</p></div>
-    <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Cada color viaja en su propia caja. Cargo de <b>${money(CAJA_CHARGE)}</b> por caja.</p></div>
+    <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Cada color viaja en su propia caja. Solo se cobra <b>${money(RECARGO_CAJA_PEQ)}</b> por las cajas con <b>menos de 20 tallos</b>; con 20 o más, la caja no tiene costo.</p></div>
     <div class="cond-tile"><span class="cond-ico">✿</span><b>Conservante / Comida</b><p>Opcional. Indica cuántos sobres quieres por caja, a <b>${money(CONSERVANTE)}</b> cada uno.</p></div>
     <div class="cond-tile"><span class="cond-ico">→</span><b>Transporte</b><p>Coordinadora Mercantil, flete <b>contraentrega</b> (no incluido en este total). El tiempo de entrega lo define la transportadora según tu ciudad, normalmente <b>1 a 3 días hábiles</b>.</p></div>
   </div>
@@ -2903,7 +2903,7 @@ function adPrecios(){
     <h4 style="font-family:var(--serif);font-size:19px;color:var(--forest);margin-bottom:10px">Reglas comerciales</h4>
     <div class="cond-tiles cond-3" style="margin-top:4px">
       <div class="cond-tile"><span class="cond-ico">10</span><b>Pedido mínimo</b><p><b>${MIN_TALLOS_COLOR} tallos</b> por color.</p></div>
-      <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Cargo de <b>${money(CAJA_CHARGE)}</b> por línea/caja. Cajas con menos de 20 tallos: recargo <b>${money(RECARGO_CAJA_PEQ)}</b>.</p></div>
+      <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Las cajas con <b>menos de 20 tallos</b> tienen un recargo de <b>${money(RECARGO_CAJA_PEQ)}</b>. Con 20 o más tallos, la caja no tiene costo.</p></div>
       <div class="cond-tile"><span class="cond-ico">✿</span><b>Conservante / Comida</b><p>Opcional, <b>$${CONSERVANTE}</b> por unidad. La cantidad por caja la define el cliente.</p></div>
       <div class="cond-tile"><span class="cond-ico">❀</span><b>Flor en ramos</b><p><b>+$100</b> por tallo.</p></div>
       <div class="cond-tile"><span class="cond-ico">→</span><b>Transporte</b><p>Coordinadora Mercantil, flete <b>contraentrega</b>. Tiempo de entrega según la transportadora y la ciudad (<b>1 a 3 días hábiles</b> habituales).</p></div>
@@ -3193,7 +3193,7 @@ document.addEventListener("click",async e=>{
     const discInput=document.querySelector(`[data-fact-disc="${o.id}"]`);
     const transInput=document.querySelector(`[data-fact-trans="${o.id}"]`);
     const num=(input&&input.value.trim());if(!num){toast("Escribe el número de la factura",true);if(input)input.focus();return;}
-    o.charges=o.charges||{recargo:0,conservante:0,caja:o.items.length*CAJA_CHARGE};
+    o.charges=o.charges||{recargo:0,conservante:0,caja:0};
     o.charges.transporte=Math.max(0,parseInt(transInput&&transInput.value)||0);
     const disc=Math.min(Math.max(0,parseInt(discInput&&discInput.value)||0), orderTotals(o).total);
     o.discount=disc;
