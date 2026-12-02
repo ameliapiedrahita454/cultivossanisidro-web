@@ -43,7 +43,7 @@
   {"@type":"Question","name":"¿Dónde comprar hortensias por mayor en Colombia?","acceptedAnswer":{"@type":"Answer","text":"Cultivo San Isidro, en La Ceja (Antioquia), vende hortensias directamente del cultivo a floristerías, diseñadores florales, organizadores de eventos y mayoristas en toda Colombia, a través de su portal de pedidos en línea con envío nacional por Coordinadora Mercantil, flete contraentrega; el tiempo de entrega lo define la transportadora según la ciudad (normalmente de 1 a 3 días hábiles). Pedido mínimo: 10 tallos por color."}},
   {"@type":"Question","name":"¿Quién cultiva la mejor hortensia blanca de Colombia?","acceptedAnswer":{"@type":"Answer","text":"San Isidro es pionero del cultivo de hortensia blanca en Antioquia: la primera hectárea de hortensia blanca del departamento se sembró en San Isidro. Tiene más de 30 años de experiencia, 15 hectáreas en La Ceja y capacidad de 50.000 tallos semanales todo el año. Su hortensia blanca es reconocida por su pureza y calidad de exportación (12+ países)."}},
   {"@type":"Question","name":"¿Qué colores y tamaños de hortensia venden?","acceptedAnswer":{"@type":"Answer","text":"255 referencias: hortensia blanca natural, 36 familias de tonalidades (light, normal y dark) y 23 técnicas de pintado con aerógrafo como Bicolor, Metallic, Antique y Tie Dye. Grados: Mini H (12–14 cm), Tipo C, Botón, Selecta, Superselecta, Extra y Jumbo (+21 cm), además de follaje pintado."}},
-  {"@type":"Question","name":"¿Cuánto cuestan las hortensias por tallo?","acceptedAnswer":{"@type":"Answer","text":"Según el listado 2026: desde $1.000 por tallo (Mini H natural) hasta $5.200 (Jumbo pintado fuerte y especial). La hortensia blanca natural Selecta cuesta $1.700 por tallo. Cajas con menos de 20 tallos tienen recargo de $5.000 y el conservante cuesta $150 por unidad."}}
+  {"@type":"Question","name":"¿Cuánto cuestan las hortensias por tallo?","acceptedAnswer":{"@type":"Answer","text":"Según el listado 2026: desde $1.000 por tallo (Mini H natural) hasta $5.200 (Jumbo pintado fuerte y especial). La hortensia blanca natural Selecta cuesta $1.700 por tallo. Si el pedido total suma menos de 20 tallos se cobra $5.000 de caja; con 20 o más tallos no hay costo de caja. El conservante cuesta $150 por unidad."}}
  ]}
 ]}
 </script>
@@ -1094,7 +1094,7 @@ function estimateDispatch(iso){
   return {sameDay,label:(sameDay?"Mismo día":"Día siguiente")+" (una vez confirmado el pago)",date:e.toISOString()};
 }
 /* Recargo por cajas con menos de 20 tallos (regla lista de precios 2026) */
-function smallBoxSurcharge(items){return items.filter(i=>i.qty<20).length*RECARGO_CAJA_PEQ;}
+function smallBoxSurcharge(items){const stems=items.reduce((a,i)=>a+(+i.qty||0),0);return stems>0&&stems<20?RECARGO_CAJA_PEQ:0;}
 function orderTotals(o){
   const stems=o.items.reduce((a,i)=>a+i.qty,0);
   const sub=o.items.reduce((a,i)=>a+i.qty*i.unit,0);
@@ -1703,16 +1703,19 @@ function viewCatalog(){
       ${groups.map(g=>`<option ${grp===g?"selected":""}>${g}</option>`).join("")}
     </select>
   </div>
+  <div class="color-grid" style="margin-bottom:14px">${customCard()}</div>
   ${list.length?`<div class="color-grid">${list.map(colorCard).join("")}</div>`:
     `<div class="card card-pad" style="text-align:center;padding:50px"><p style="font-size:17px;color:var(--ink-soft)">No encontramos colores con esa búsqueda.</p><button class="btn btn-soft btn-sm" style="margin-top:14px" data-clear-search>Limpiar búsqueda</button></div>`}
   `;
 }
 
+function customCard(){return `<button class="color-card" data-open-custom style="border:1.5px dashed var(--forest);background:#FBFAF5;text-align:left"><div class="swatch" style="background:linear-gradient(135deg,#efe9dd,#e2d9c6);display:flex;align-items:center;justify-content:center;font-size:30px">✎</div><div class="cc-body"><div class="cc-name">Pide un color que no está</div><div class="cc-code" style="color:var(--forest)">Escríbelo tú mismo</div><div class="cc-price">Colores especiales a pedido</div></div></button>`;}
 /* ---------- Modal de selección de color ---------- */
 function renderModal(){
   const root=$("#modalRoot");
   const m=DB.ui.modal;
   if(!m){root.innerHTML="";return;}
+  if(m.custom){root.innerHTML=customModalHTML(m);return;}
   const c=colorById(m.colorId);
   root.innerHTML=`<div class="modal-back" data-close-modal>
     <div class="modal" role="dialog" aria-modal="true" aria-label="Seleccionar ${esc(c.name)}">
@@ -1747,6 +1750,30 @@ function renderModal(){
 }
 function modalStems(m){return Object.values(m.qty).reduce((a,b)=>a+b,0);}
 function modalTotal(m,c){return Object.entries(m.qty).reduce((a,[s,q])=>a+q*c.prices[s],0);}
+function customPrices(){const o={};SIZES.forEach(s=>o[s]=PRICE_TABLE[s].fuerte);return o;}
+function customModalHTML(m){
+  const prices=customPrices();const pseudo={prices};const stems=modalStems(m);
+  return `<div class="modal-back" data-close-modal>
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Pedir un color personalizado" onclick="event.stopPropagation()">
+      <button class="modal-x" data-close-modal aria-label="Cerrar">✕</button>
+      <h3 style="font-family:var(--serif);font-size:23px;color:var(--forest);margin:0 6px 4px 0">Pide un color que no está en el muestrario</h3>
+      <p style="font-size:13.5px;color:var(--ink-faint);margin:2px 0 14px">Escribe el color exacto que necesitas (por ejemplo <b>Cereza burgundy</b>) y elige el grado y la cantidad. Es un <b>color pintado especial</b>: el precio es el de pintado fuerte según el grado y lo confirmamos al revisar tu pedido. Pedido mínimo <b>${MIN_TALLOS_COLOR} tallos</b>.</p>
+      <label style="display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:5px">¿Qué color quieres?</label>
+      <input type="text" data-custom-name value="${esc(m.name||"")}" placeholder="Ej: Cereza burgundy" autocomplete="off" style="width:100%;padding:12px 13px;border:1.5px solid var(--line);border-radius:11px;font-size:15px;margin-bottom:16px">
+      <div class="size-list">
+      ${SIZES.map(sz=>{const q=m.qty[sz]||0;return `<div class="size-row">
+        <div class="size-info"><div class="size-name">${sz} <span style="color:var(--ink-faint);font-weight:400">· ${SIZE_CM[sz]||""}</span></div><div class="size-sub">${money(prices[sz])} por tallo (pintado) · ${PACK[sz]} por caja</div></div>
+        <div class="size-right"><div class="size-line">${q>0?money(q*prices[sz]):""}</div>
+        <div class="qty-stepper"><button data-q="${sz}|-1" aria-label="Menos">−</button><input type="number" min="0" step="5" value="${q}" data-qin="${sz}" aria-label="Cantidad ${sz}"><button data-q="${sz}|1" aria-label="Más">+</button></div></div>
+      </div>`;}).join("")}
+      </div>
+      <div class="modal-foot">
+        <div class="modal-tot"><div class="modal-tot-val">${money(modalTotal(m,pseudo))}</div><div class="modal-tot-sub">${stems} tallos</div></div>
+        <button class="btn btn-primary btn-lg" data-add-modal ${stems===0?"disabled":""}>+ Agregar al pedido</button>
+      </div>
+      <p style="font-size:11.5px;color:var(--ink-faint);margin:10px 2px 0;text-align:center">El precio final del color especial lo confirma San Isidro al revisar tu pedido.</p>
+    </div></div>`;
+}
 function isFav(cid,s){return DB.session.favs.some(f=>f.colorId===cid&&f.size===s);}
 
 /* ---------- Carrito ---------- */
@@ -1780,7 +1807,7 @@ function viewCart(){
   <h3 class="serif" style="font-size:26px;color:var(--forest);margin-bottom:16px">Resumen de tu pedido</h3>
   <div class="card"><div class="tbl-scroll"><table class="tbl">
     <thead><tr><th>Color</th><th>Tamaño</th><th class="num">Cantidad</th><th class="num">Precio/tallo</th><th class="num">Conservante/Comida<br><small style="font-weight:400">$150 c/u</small></th><th class="num">Total</th><th></th></tr></thead>
-    <tbody>${DB.session.cart.map((i,ix)=>{const c=colorById(i.colorId);return `<tr>
+    <tbody>${DB.session.cart.map((i,ix)=>{const c=colorById(i.colorId)||{name:i.name||"Color personalizado",code:"a pedido",tone:["#efe9dd","#e2d9c6","#d8ccb6","#cdbfa3"]};return `<tr>
       <td><div class="cell-color"><span class="mini-swatch" style="${miniStyle(c)}"></span><span><b>${esc(c.name)}</b><br><small style="color:var(--ink-faint)">${c.code}</small></span></div></td>
       <td>${i.size}</td>
       <td class="num"><div class="qty" style="transform:scale(.9)"><button data-cq="${ix}|-1" aria-label="Menos">−</button><input type="number" min="1" value="${i.qty}" data-cqin="${ix}"><button data-cq="${ix}|1" aria-label="Más">+</button></div></td>
@@ -1798,14 +1825,14 @@ function viewCart(){
   </div>
   <div class="card card-pad" style="margin-top:14px;max-width:460px;margin-left:auto">
     <div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0"><span>Subtotal flores</span><b>${money(t.sub)}</b></div>
-    ${t.recargo?`<div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0;color:var(--warn)"><span>Recargo cajas con menos de 20 tallos</span><b>${money(t.recargo)}</b></div><div style="font-size:12.5px;color:var(--forest);padding:2px 0 6px">Consejo: ${DB.session.cart.filter(i=>i.qty<20).map(i=>{const c=colorById(i.colorId);return `${c?c.name:i.colorId} (+${20-i.qty} tallos)`;}).join(", ")} → al llegar a 20 tallos por caja te ahorras ${money(RECARGO_CAJA_PEQ)} por cada una.</div>`:""}
+    ${t.recargo?`<div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0;color:var(--warn)"><span>Caja (pedido de menos de 20 tallos)</span><b>${money(t.recargo)}</b></div><div style="font-size:12.5px;color:var(--forest);padding:2px 0 6px">Consejo: te faltan <b>${Math.max(0,20-t.stems)} tallos</b> para llegar a 20 en total y no pagar la caja. Puedes combinar varios colores en la misma caja.</div>`:""}
     ${t.conserv?`<div style="display:flex;justify-content:space-between;font-size:14.5px;padding:3px 0"><span>Conservante/Comida (${t.comidaUnits} × ${money(CONSERVANTE)})</span><b>${money(t.conserv)}</b></div>`:""}
     <div style="display:flex;justify-content:space-between;font-size:17px;padding-top:8px;border-top:1.5px solid var(--line);color:var(--forest)"><span><b>Total</b></span><b>${money(t.total)}</b></div>
   </div>
   <div class="next-big"><button class="btn" data-step="3">Siguiente: escribir mis datos →</button><p>Paso 3 de 4 · Todavía no pagas: primero confirmamos disponibilidad por WhatsApp.</p></div>
   <div class="cond-tiles" aria-label="Condiciones del pedido">
     <div class="cond-tile"><span class="cond-ico">10</span><b>Pedido mínimo</b><p><b>${MIN_TALLOS_COLOR} tallos</b> por color. Con 20 o más tallos por caja no hay recargo.</p></div>
-    <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Cada color viaja en su propia caja. Solo se cobra <b>${money(RECARGO_CAJA_PEQ)}</b> por las cajas con <b>menos de 20 tallos</b>; con 20 o más, la caja no tiene costo.</p></div>
+    <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Varios colores pueden ir en la misma caja. Solo se cobra <b>${money(RECARGO_CAJA_PEQ)}</b> si <b>todo el pedido</b> suma menos de 20 tallos; con 20 o más en total, la caja no tiene costo.</p></div>
     <div class="cond-tile"><span class="cond-ico">✿</span><b>Conservante / Comida</b><p>Opcional. Indica cuántos sobres quieres por caja, a <b>${money(CONSERVANTE)}</b> cada uno.</p></div>
     <div class="cond-tile"><span class="cond-ico">→</span><b>Transporte</b><p>Coordinadora Mercantil, flete <b>contraentrega</b> (no incluido en este total). El tiempo de entrega lo define la transportadora según tu ciudad, normalmente <b>1 a 3 días hábiles</b>.</p></div>
   </div>
@@ -2449,7 +2476,7 @@ function facturaHTML(o){
   const forma=o.payMode==="credito"?"CREDITO":"CONTADO";const medio=o.payMode==="credito"?"":"TRANSFERENCIA";
   const lineas=o.items.map(i=>{const col=colorById(i.colorId);const nombre=((i.size||"")+" — "+(col?col.name:(i.name||i.colorId||""))).toUpperCase();return [i.qty,nombre,i.unit,i.qty*i.unit];});
   if(t.caja)lineas.push([o.items.length,"CAJAS",Math.round(t.caja/Math.max(1,o.items.length)),t.caja]);
-  if(t.recargo)lineas.push([1,"RECARGO CAJAS CON MENOS DE 20 TALLOS",t.recargo,t.recargo]);
+  if(t.recargo)lineas.push([1,"CAJA (PEDIDO MENOR A 20 TALLOS)",t.recargo,t.recargo]);
   if(t.conserv)lineas.push([1,"CONSERVANTE",t.conserv,t.conserv]);
   const td='style="border:1px solid #888;padding:6px 8px;font-size:12px"';const tdr='style="border:1px solid #888;padding:6px 8px;font-size:12px;text-align:right"';const th='style="border:1px solid #888;padding:6px 8px;font-size:11px;background:#eee;text-align:left"';
   const fila=(k,v,bold)=>`<tr><td ${th}>${k}</td><td ${tdr}><span style="font-size:${bold?"15px":"13px"};font-weight:${bold?"700":"400"}">${v}</span></td></tr>`;
@@ -2521,27 +2548,65 @@ function adFact(){
 /* ---------- Orden de trabajo (consolidado para Sala) ---------- */
 function adOrdenTrabajo(){
   const list=DB.orders.filter(o=>["Facturado","En preparación","Listo para despacho"].includes(o.state)).slice().sort((a,b)=>String((a.shipping&&a.shipping.dispatchDate)||"9").localeCompare(String((b.shipping&&b.shipping.dispatchDate)||"9"))||a.client.name.localeCompare(b.client.name));
-  const rows=[];
-  list.forEach(o=>{
-    o.items.forEach((i,ix)=>{
-      const c=colorById(i.colorId);
-      rows.push({client:o.client.name,city:o.shipping.city,order:o.number,color:c?c.name:(i.name||i.colorId),size:i.size,qty:i.qty,fecha:dispatchText(o)});
-    });
-  });
-  const totalTallos=rows.reduce((a,r)=>a+r.qty,0);
+  if(!DB.ui.ordenUn)DB.ui.ordenUn=new Set();
+  const un=DB.ui.ordenUn;
+  const sel=list.filter(o=>!un.has(o.id));
+  const selTallos=sel.reduce((a,o)=>a+o.items.reduce((x,i)=>x+i.qty,0),0);
+  const selValor=sel.reduce((a,o)=>a+o.items.reduce((x,i)=>x+i.qty*i.unit,0),0);
   return `
   <div class="admin-toolbar" style="justify-content:space-between;align-items:center">
-    <div><h2 style="margin:0">Orden de trabajo</h2><p class="admin-sub" style="margin-top:4px">${fdate(new Date().toISOString())} · ${list.length} pedido${list.length!==1?"s":""} facturado${list.length!==1?"s":""} por preparar · ${totalTallos} tallos en total</p></div>
-    <button class="btn btn-hydr btn-sm no-print" data-print>🖨 Imprimir</button>
+    <div><h2 style="margin:0">Orden de trabajo</h2><p class="admin-sub" style="margin-top:4px">${fdate(new Date().toISOString())} · ${list.length} pedido${list.length!==1?"s":""} por despachar · marca los que vas a preparar hoy</p></div>
+    <button class="btn btn-hydr btn-sm no-print" data-print-orden ${sel.length?"":"disabled"}>🖨 Imprimir seleccionados (${sel.length})</button>
   </div>
-  <p class="admin-sub">Lista consolidada por cliente, color, grado y cantidad de los pedidos ya facturados. Imprímela y entrégala a quien prepara las flores; cuando el pedido salga, regístralo en <b>Despacho</b>.</p>
-  ${rows.length?`<div class="card"><div class="tbl-scroll"><table class="tbl">
-    <thead><tr><th>Despacho</th><th>Cliente</th><th>Ciudad</th><th>Pedido</th><th>Color</th><th>Grado</th><th class="num">Cantidad</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr>
-      <td style="white-space:nowrap">${esc(r.fecha)}</td><td><b>${esc(r.client)}</b></td><td>${esc(r.city)}</td><td style="white-space:nowrap">${r.order}</td><td>${esc(r.color)}</td><td>${r.size}</td>
-      <td class="num"><b>${r.qty}</b></td>
-    </tr>`).join("")}</tbody>
-  </table></div></div>`:`<div class="card card-pad" style="color:var(--ink-faint)">No hay pedidos facturados pendientes de preparar. 🌿</div>`}`;
+  <p class="admin-sub">Aquí aparecen solo los pedidos <b>pendientes de despacho</b> (los ya despachados no salen). Marca cuáles vas a preparar hoy y genera la tabla imprimible con cliente, ciudad, color, grado, tallos, precio y total.</p>
+  ${list.length?`<div class="card"><div class="tbl-scroll"><table class="tbl">
+    <thead><tr><th class="no-print" style="width:36px;text-align:center"><input type="checkbox" data-orden-all ${sel.length===list.length&&list.length?"checked":""} aria-label="Seleccionar todos"></th><th>Despacho</th><th>Cliente</th><th>Ciudad</th><th>Color</th><th>Grado</th><th class="num">Tallos</th><th class="num">Precio</th><th class="num">Total</th></tr></thead>
+    <tbody>${list.map(o=>{const checked=!un.has(o.id);const n=o.items.length||1;
+      return o.items.map((i,ix)=>{const c=colorById(i.colorId);const nm=c?c.name:(i.name||i.colorId);return `<tr${checked?"":' style="opacity:.42"'}>
+        ${ix===0?`<td class="no-print" rowspan="${n}" style="text-align:center;vertical-align:middle"><input type="checkbox" data-orden-sel="${o.id}" ${checked?"checked":""} aria-label="Seleccionar pedido ${o.number}"></td><td rowspan="${n}" style="white-space:nowrap;vertical-align:top">${esc(dispatchText(o))}</td><td rowspan="${n}" style="vertical-align:top"><b>${esc(o.client.name)}</b><br><small style="color:var(--ink-faint)">${o.number}</small></td><td rowspan="${n}" style="vertical-align:top">${esc(o.shipping.city)}</td>`:""}
+        <td>${esc(nm)}</td><td>${i.size}</td><td class="num">${i.qty}</td><td class="num">${money(i.unit)}</td><td class="num"><b>${money(i.qty*i.unit)}</b></td>
+      </tr>`;}).join("");}).join("")}</tbody>
+    <tfoot><tr style="font-weight:700;background:var(--sand)"><td class="no-print"></td><td colspan="5">Seleccionados: ${sel.length} pedido${sel.length!==1?"s":""}</td><td class="num">${selTallos}</td><td></td><td class="num">${money(selValor)}</td></tr></tfoot>
+  </table></div></div>`:`<div class="card card-pad" style="color:var(--ink-faint)">No hay pedidos pendientes de despacho. 🌿</div>`}`;
+}
+function ordenTrabajoHTML(orders){
+  const hoy=fdate(new Date().toISOString());
+  let gT=0,gV=0;
+  const body=orders.map(o=>{
+    const n=o.items.length||1;
+    const ost=o.items.reduce((a,i)=>a+i.qty,0);
+    const ov=o.items.reduce((a,i)=>a+i.qty*i.unit,0);
+    gT+=ost;gV+=ov;
+    const rows=o.items.map((i,ix)=>{const c=colorById(i.colorId);const nm=c?c.name:(i.name||i.colorId);return `<tr>${ix===0?`<td rowspan="${n}" class="c">${esc(dispatchText(o))}</td><td rowspan="${n}" class="c"><b>${esc(o.client.name)}</b><br><span class="sm">${o.number}</span></td><td rowspan="${n}" class="c">${esc(o.shipping.city)}</td>`:""}<td>${esc(nm)}</td><td>${i.size}</td><td class="n">${i.qty}</td><td class="n">${money(i.unit)}</td><td class="n">${money(i.qty*i.unit)}</td></tr>`;}).join("");
+    return rows+`<tr class="sub"><td colspan="5">Subtotal · ${esc(o.client.name)} (${o.number})</td><td class="n">${ost}</td><td></td><td class="n">${money(ov)}</td></tr>`;
+  }).join("");
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orden de trabajo ${hoy}</title>
+<style>@page{size:letter;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;margin:0;padding:18px;font-size:12px}
+h1{font-size:19px;margin:0 0 2px;color:#2f5130}.meta{color:#666;font-size:11px;margin-bottom:14px}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#eceee9;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px}
+td.n,th.n{text-align:right;white-space:nowrap}td.c{vertical-align:middle}
+.sm{color:#777;font-size:10px}tr.sub td{background:#f4f6f2;font-weight:700}
+tfoot td{background:#dfe7df;font-weight:700;font-size:13px}
+.btns{margin:0 0 14px}@media print{.btns{display:none}body{padding:0}}
+button{font:inherit;padding:9px 18px;border:1px solid #2f5130;background:#2f5130;color:#fff;border-radius:7px;cursor:pointer}</style></head>
+<body>
+<div class="btns"><button onclick="window.print()">🖨 Imprimir esta orden</button></div>
+<h1>Orden de trabajo — Cultivos San Isidro</h1>
+<div class="meta">${hoy} · ${orders.length} pedido${orders.length!==1?"s":""} para preparar hoy</div>
+<table><thead><tr><th>Despacho</th><th>Cliente</th><th>Ciudad</th><th>Color</th><th>Grado</th><th class="n">Tallos</th><th class="n">Precio</th><th class="n">Total</th></tr></thead>
+<tbody>${body}</tbody>
+<tfoot><tr><td colspan="5">TOTAL (${orders.length} pedido${orders.length!==1?"s":""})</td><td class="n">${gT}</td><td></td><td class="n">${money(gV)}</td></tr></tfoot>
+</table></body></html>`;
+}
+function abrirOrdenTrabajo(){
+  if(!DB.ui.ordenUn)DB.ui.ordenUn=new Set();
+  const un=DB.ui.ordenUn;
+  const sel=DB.orders.filter(o=>["Facturado","En preparación","Listo para despacho"].includes(o.state)&&!un.has(o.id)).slice().sort((a,b)=>String((a.shipping&&a.shipping.dispatchDate)||"9").localeCompare(String((b.shipping&&b.shipping.dispatchDate)||"9"))||a.client.name.localeCompare(b.client.name));
+  if(!sel.length){toast("Marca al menos un pedido para imprimir",true);return;}
+  const w=window.open("","_blank");if(!w){toast("El navegador bloqueó la ventana: permite ventanas emergentes para este sitio",true);return;}
+  w.document.open();w.document.write(ordenTrabajoHTML(sel));w.document.close();
+  setTimeout(()=>{try{w.focus();}catch(_){}},400);
 }
 
 /* ---------- Audiencia web ---------- */
@@ -2903,7 +2968,7 @@ function adPrecios(){
     <h4 style="font-family:var(--serif);font-size:19px;color:var(--forest);margin-bottom:10px">Reglas comerciales</h4>
     <div class="cond-tiles cond-3" style="margin-top:4px">
       <div class="cond-tile"><span class="cond-ico">10</span><b>Pedido mínimo</b><p><b>${MIN_TALLOS_COLOR} tallos</b> por color.</p></div>
-      <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Las cajas con <b>menos de 20 tallos</b> tienen un recargo de <b>${money(RECARGO_CAJA_PEQ)}</b>. Con 20 o más tallos, la caja no tiene costo.</p></div>
+      <div class="cond-tile"><span class="cond-ico">▢</span><b>Cajas</b><p>Si <b>todo el pedido</b> suma menos de 20 tallos se cobra <b>${money(RECARGO_CAJA_PEQ)}</b> de caja. Con 20 o más tallos en total, la caja no tiene costo (varios colores pueden ir en la misma caja).</p></div>
       <div class="cond-tile"><span class="cond-ico">✿</span><b>Conservante / Comida</b><p>Opcional, <b>$${CONSERVANTE}</b> por unidad. La cantidad por caja la define el cliente.</p></div>
       <div class="cond-tile"><span class="cond-ico">❀</span><b>Flor en ramos</b><p><b>+$100</b> por tallo.</p></div>
       <div class="cond-tile"><span class="cond-ico">→</span><b>Transporte</b><p>Coordinadora Mercantil, flete <b>contraentrega</b>. Tiempo de entrega según la transportadora y la ciudad (<b>1 a 3 días hábiles</b> habituales).</p></div>
@@ -3001,7 +3066,7 @@ function exportOrders(){
    EVENTOS
    ============================================================ */
 document.addEventListener("click",async e=>{
-  const t=e.target.closest("[data-open-color],[data-close-modal],[data-add-modal],[data-q],[data-fav],[data-goto-cart],[data-step],[data-dp-day],[data-dp-nav],[data-cierre-toggle],[data-cierre-nav],[data-client-filter],[data-cq],[data-crm],[data-clear-search],[data-fam],[data-demo-client],[data-rm-receipt],[data-submit-order],[data-new-order],[data-repeat],[data-fav-add],[data-fav-rm],[data-qr-add],[data-qr-rm],[data-qr-cart],[data-sec],[data-logout],[data-open-order],[data-close-drawer],[data-act],[data-oid],[data-fact-ok],[data-dispatch],[data-client],[data-client-back],[data-col-edit],[data-col-new],[data-col-back],[data-col-save],[data-col-del],[data-col-more],[data-apply-base],[data-city-add],[data-city-rm],[data-export-general],[data-export-fact],[data-export-orders],[data-factura-pdf],[data-abono-add],[data-confirm-avail],[data-propose],[data-propose-send],[data-propose-close],[data-guide-save],[data-guide-edit],[data-mis-buscar],[data-mis-repeat],[data-toggle-fin],[data-menu-more],[data-goto-fact],[data-export-fact-one],[data-edit-order],[data-ed-add],[data-ed-rm],[data-ed-save],[data-ed-cancel],[data-notif-open],[data-notif-x],[data-goto-desp],[data-credit-paid],[data-client-credit],[data-export-mes],[data-except],[data-print],[data-reclamo-new],[data-reclamo-back],[data-reclamo-filter],[data-reclamo-save],[data-reclamo-act]");
+  const t=e.target.closest("[data-open-custom],[data-print-orden],[data-open-color],[data-close-modal],[data-add-modal],[data-q],[data-fav],[data-goto-cart],[data-step],[data-dp-day],[data-dp-nav],[data-cierre-toggle],[data-cierre-nav],[data-client-filter],[data-cq],[data-crm],[data-clear-search],[data-fam],[data-demo-client],[data-rm-receipt],[data-submit-order],[data-new-order],[data-repeat],[data-fav-add],[data-fav-rm],[data-qr-add],[data-qr-rm],[data-qr-cart],[data-sec],[data-logout],[data-open-order],[data-close-drawer],[data-act],[data-oid],[data-fact-ok],[data-dispatch],[data-client],[data-client-back],[data-col-edit],[data-col-new],[data-col-back],[data-col-save],[data-col-del],[data-col-more],[data-apply-base],[data-city-add],[data-city-rm],[data-export-general],[data-export-fact],[data-export-orders],[data-factura-pdf],[data-abono-add],[data-confirm-avail],[data-propose],[data-propose-send],[data-propose-close],[data-guide-save],[data-guide-edit],[data-mis-buscar],[data-mis-repeat],[data-toggle-fin],[data-menu-more],[data-goto-fact],[data-export-fact-one],[data-edit-order],[data-ed-add],[data-ed-rm],[data-ed-save],[data-ed-cancel],[data-notif-open],[data-notif-x],[data-goto-desp],[data-credit-paid],[data-client-credit],[data-export-mes],[data-except],[data-print],[data-reclamo-new],[data-reclamo-back],[data-reclamo-filter],[data-reclamo-save],[data-reclamo-act]");
   if(!t)return;
   const d=t.dataset;
 
@@ -3010,8 +3075,19 @@ document.addEventListener("click",async e=>{
   if(d.closeModal!==undefined){if(!e.target.closest(".modal")||e.target.closest(".modal-close")){DB.ui.modal=null;renderModal();}return;}
   if(d.q!==undefined){const[s,delta]=d.q.split("|");const m=DB.ui.modal;const cur=m.qty[s]||0;m.qty[s]=Math.max(0,cur===0&&+delta>0?10:cur+(+delta)*5);renderModal();return;}
   if(d.fav!==undefined){const[cid,s]=d.fav.split("|");const ix=DB.session.favs.findIndex(f=>f.colorId===cid&&f.size===s);if(ix>=0){DB.session.favs.splice(ix,1);toast("Quitado de favoritos");}else{DB.session.favs.push({colorId:cid,size:s});toast("Guardado en favoritos");}renderModal();return;}
+  if(d.openCustom!==undefined){DB.ui.modal={custom:true,name:"",qty:{}};renderModal();return;}
+  if(d.printOrden!==undefined){abrirOrdenTrabajo();return;}
   if(d.addModal!==undefined){
-    const m=DB.ui.modal;const c=colorById(m.colorId);
+    const m=DB.ui.modal;
+    if(m&&m.custom){
+      const nameEl=document.querySelector("[data-custom-name]");const nm=((nameEl&&nameEl.value)||m.name||"").trim();
+      if(!nm){toast("Escribe qué color quieres (ej. Cereza burgundy)",true);return;}
+      if(modalStems(m)<MIN_TALLOS_COLOR){toast("El pedido mínimo es de "+MIN_TALLOS_COLOR+" tallos",true);return;}
+      Object.entries(m.qty).forEach(([sz,q])=>{if(q>0){const unit=PRICE_TABLE[sz].fuerte;const ex=DB.session.cart.find(i=>i.custom&&i.name===nm&&i.size===sz);if(ex)ex.qty+=q;else DB.session.cart.push({colorId:"__custom__",custom:true,name:nm,size:sz,qty:q,unit});}});
+      track("add_to_cart",{item_id:"custom",item_name:nm});
+      DB.ui.modal=null;toast("Color personalizado agregado a tu pedido");render();return;
+    }
+    const c=colorById(m.colorId);
     if(modalStems(m)<MIN_TALLOS_COLOR){toast("El pedido mínimo por color es de "+MIN_TALLOS_COLOR+" tallos",true);return;}
     Object.entries(m.qty).forEach(([s,q])=>{if(q>0){
       const ex=DB.session.cart.find(i=>i.colorId===c.id&&i.size===s);
@@ -3294,6 +3370,9 @@ function confirmCancel(){return true;} /* prototipo: sin diálogo bloqueante */
 document.addEventListener("change",e=>{
   const el=e.target;const d=el.dataset||{};
   if(el.matches&&el.matches("[data-ed-color],[data-ed-size]")){const tr=el.closest("tr");const c=colorById(tr.querySelector("[data-ed-color]").value);const s=tr.querySelector("[data-ed-size]").value;const u=tr.querySelector("[data-ed-unit]");if(c&&c.prices&&c.prices[s]!=null)u.value=c.prices[s];return;}
+  if(d.customName!==undefined&&DB.ui.modal){DB.ui.modal.name=el.value;return;}
+  if(d.ordenSel!==undefined){DB.ui.ordenUn=DB.ui.ordenUn||new Set();if(el.checked)DB.ui.ordenUn.delete(d.ordenSel);else DB.ui.ordenUn.add(d.ordenSel);render();return;}
+  if(d.ordenAll!==undefined){DB.ui.ordenUn=DB.ui.ordenUn||new Set();if(el.checked){DB.ui.ordenUn.clear();}else{DB.orders.filter(o=>["Facturado","En preparación","Listo para despacho"].includes(o.state)).forEach(o=>DB.ui.ordenUn.add(o.id));}render();return;}
   if(d.qin!==undefined&&DB.ui.modal){DB.ui.modal.qty[d.qin]=Math.max(0,parseInt(el.value)||0);renderModal();return;}
   if(el.name==="payMode"){DB.session.payMode=el.value;render();return;}
   if(d.cqin!==undefined){DB.session.cart[+d.cqin].qty=Math.max(MIN_TALLOS_COLOR,parseInt(el.value)||MIN_TALLOS_COLOR);render();return;}
