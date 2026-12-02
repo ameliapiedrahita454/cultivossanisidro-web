@@ -857,7 +857,9 @@ const BASE_PRICES = Object.fromEntries(SIZES.map(s => [s, PRICE_TABLE[s].fuerte]
    Fotos: pendientes de extraer del PDF; por ahora degradados.
    ============================================================ */
 const CATEGORIES=[{key:"nat",name:"Flor natural"},{key:"ton",name:"Tonalidades"},{key:"tec",name:"Técnicas de pintado"}];
-const NAVIDAD_GROUPS=new Set(["Red","Marsalla","Burgundy","Emerald","Moss Green","Olive Green","Blanca","Gold","Metallic","Poinsettia"]);
+const NAVIDAD_GROUPS=new Set(["Red","Marsalla","Burgundy","Emerald","Moss Green","Olive Green","Blanca","Gold","Silver","Poinsettia"]);
+const NAVIDAD_CODES=new Set(["M8","M10"]);
+const isNavidad=c=>NAVIDAD_GROUPS.has(c.group)||NAVIDAD_CODES.has(c.code);
 /* Color base aproximado por palabra (solo para el degradado provisional) */
 const WORD_HEX={pink:"#EE7FB1",magenta:"#D6317E",rose:"#E8578E",red:"#C22B33",rubi:"#A61E3C",autumn:"#9E2F3C",marsalla:"#9A5560",granate:"#7C2D3E",burgundy:"#6E1F35",salmon:"#F2A48B",orange:"#EE7A33",peach:"#F4A97F",moka:"#A98467",caramel:"#C9A26E",chocolate:"#7B5138",bronze:"#B07E52",silver:"#C9CDD4",gold:"#CBAD6C",yellow:"#EFD35C",butter:"#F2E4A6",olive:"#8A8B4E",lime:"#A9C93C",lemon:"#7FBF4C",electric:"#5FCF4C",emerald:"#1F8A57",turquoise:"#2FA8A3",moss:"#6D7F4C",aqua:"#8FD4CF",shoking:"#F04E98",royal:"#2C4CA8",winter:"#8FA8D8",black:"#3A3A44",purple:"#6A3E9E",violet:"#8455B8",lilac:"#C09FD8",lavander:"#B7A8DC",green:"#5F9E4C",blue:"#4C6CB8",dark:"#3A4A78",white:"#F2F1EA",brasil:"#CFCF4C",sunshine:"#F2C24C",fire:"#E85A2F",cherry:"#C2274C",orquid:"#C86AB8",baby:"#F4C2D8",hot:"#E8348E",fall:"#B5762F",summer:"#F2A44C",christmas:"#B5342F",easter:"#CDA8E0",spring:"#9ECF6A",patriotic:"#4C5CA8",st:"#3E8A4C",patrick:"#3E8A4C",crazy:"#C86AB8",day:"#8FA8D8",every:"#B0B4C4",glitter:"#CBB8DC",edge:"#8FBF6A"};
 function hexFor(words){
@@ -1682,9 +1684,9 @@ function viewCatalog(){
   const q=DB.ui.query.trim().toLowerCase();
   const cat=DB.ui.cat||"";
   const grp=DB.ui.group||"";
-  const navCount=DB.colors.filter(c=>c.active&&NAVIDAD_GROUPS.has(c.group)).length;
+  const navCount=DB.colors.filter(c=>c.active&&isNavidad(c)).length;
   let list=DB.colors.filter(c=>c.active);
-  if(DB.ui.navXmas){ list=list.filter(c=>NAVIDAD_GROUPS.has(c.group)); }
+  if(DB.ui.navXmas){ list=list.filter(c=>isNavidad(c)); }
   else {
   if(cat) list=list.filter(c=>c.cat===cat);
   if(grp) list=list.filter(c=>c.group===grp); }
@@ -1788,7 +1790,7 @@ function cartTotals(){
   const stems=DB.session.cart.reduce((a,i)=>a+i.qty,0);
   const sub=DB.session.cart.reduce((a,i)=>a+i.qty*i.unit,0);
   const recargo=smallBoxSurcharge(DB.session.cart);
-  const comidaUnits=DB.session.cart.reduce((a,i)=>a+(i.comida||0),0);
+  const comidaUnits=DB.session.cart.reduce((a,i)=>a+(i.comida!=null?i.comida:1),0);
   const conserv=comidaUnits*CONSERVANTE;
   const caja=0; /* la caja solo se cobra como recargo cuando la línea tiene menos de 20 tallos */
   return {stems,lines:DB.session.cart.length,sub,recargo,conserv,comidaUnits,caja,total:sub+recargo+conserv+caja};
@@ -1813,18 +1815,18 @@ function viewCart(){
   return `
   <h3 class="serif" style="font-size:26px;color:var(--forest);margin-bottom:16px">Resumen de tu pedido</h3>
   <div class="card"><div class="tbl-scroll"><table class="tbl">
-    <thead><tr><th>Color</th><th>Tamaño</th><th class="num">Cantidad</th><th class="num">Precio/tallo</th><th class="num">Conservante/Comida<br><small style="font-weight:400">$150 c/u</small></th><th class="num">Total</th><th></th></tr></thead>
+    <thead><tr><th>Color</th><th>Tamaño</th><th class="num">Cantidad</th><th class="num">Precio/tallo</th><th class="num" style="color:var(--forest)">🌿 Comida para las flores<br><small style="font-weight:400">incluida · $150 c/u</small></th><th class="num">Total</th><th></th></tr></thead>
     <tbody>${DB.session.cart.map((i,ix)=>{const c=colorById(i.colorId)||{name:i.name||"Color personalizado",code:"a pedido",tone:["#efe9dd","#e2d9c6","#d8ccb6","#cdbfa3"]};return `<tr>
       <td><div class="cell-color"><span class="mini-swatch" style="${miniStyle(c)}"></span><span><b>${esc(c.name)}</b><br><small style="color:var(--ink-faint)">${c.code}</small></span></div></td>
       <td>${i.size}</td>
       <td class="num"><div class="qty" style="transform:scale(.9)"><button data-cq="${ix}|-1" aria-label="Menos">−</button><input type="number" min="1" value="${i.qty}" data-cqin="${ix}"><button data-cq="${ix}|1" aria-label="Más">+</button></div></td>
       <td class="num">${money(i.unit)}</td>
-      <td class="num"><input type="number" min="0" value="${i.comida||0}" data-comidain="${ix}" style="width:56px;padding:5px 6px;border:1.5px solid var(--line);border-radius:8px;text-align:center" aria-label="Número de conservante/comida para esta caja"></td>
+      <td class="num"><input type="number" min="0" value="${i.comida!=null?i.comida:1}" data-comidain="${ix}" style="width:56px;padding:5px 6px;border:1.5px solid var(--line);border-radius:8px;text-align:center" aria-label="Número de conservante/comida para esta caja"></td>
       <td class="num"><b>${money(i.qty*i.unit)}</b></td>
       <td><button class="btn btn-danger btn-sm" data-crm="${ix}" aria-label="Eliminar línea">✕</button></td>
     </tr>`;}).join("")}</tbody>
   </table></div></div>
-  ${t.comidaUnits===0?`<div style="margin:16px 0 0;background:#FFF7E6;border:1px solid #F0DFA8;border-radius:12px;padding:12px 16px;font-size:14px;color:var(--forest)">💧 <b>No olvides la comida para tus flores.</b> El conservante ($150 c/u) ayuda a que las hortensias lleguen frescas y duren más días. Te recomendamos agregar <b>al menos una</b> en la columna «Conservante/Comida» de arriba.</div>`:""}
+  ${t.comidaUnits===0?`<div style="margin:16px 0 0;background:#FFF7E6;border:1px solid #F0DFA8;border-radius:12px;padding:12px 16px;font-size:14px;color:var(--forest)">💧 <b>Agregaste 0 comidas.</b> El conservante ($150 c/u) ayuda a que las hortensias lleguen frescas y duren más días. Te recomendamos dejar <b>al menos una por caja</b> en la columna «🌿 Comida para las flores».</div>`:`<div style="margin:16px 0 0;background:#EAF6EE;border:1px solid #BFE3CC;border-radius:12px;padding:12px 16px;font-size:14px;color:var(--forest)">🌿 <b>Comida incluida para tus flores</b> (${t.comidaUnits} × $150). Ayuda a que las hortensias lleguen frescas y duren más días. Puedes cambiar la cantidad o quitarla en la columna «🌿 Comida para las flores».</div>`}
   <div class="grid-3" style="margin-top:18px">
     <div class="card card-pad" style="text-align:center"><small style="color:var(--ink-faint);text-transform:uppercase;letter-spacing:.1em;font-size:11px">Total de tallos</small><div class="serif" style="font-size:30px;color:var(--forest)">${t.stems}</div></div>
     <div class="card card-pad" style="text-align:center"><small style="color:var(--ink-faint);text-transform:uppercase;letter-spacing:.1em;font-size:11px">Total de productos</small><div class="serif" style="font-size:30px;color:var(--forest)">${t.lines}</div></div>
