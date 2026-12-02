@@ -857,6 +857,7 @@ const BASE_PRICES = Object.fromEntries(SIZES.map(s => [s, PRICE_TABLE[s].fuerte]
    Fotos: pendientes de extraer del PDF; por ahora degradados.
    ============================================================ */
 const CATEGORIES=[{key:"nat",name:"Flor natural"},{key:"ton",name:"Tonalidades"},{key:"tec",name:"Técnicas de pintado"}];
+const NAVIDAD_GROUPS=new Set(["Red","Marsalla","Burgundy","Emerald","Moss Green","Olive Green","Blanca","Gold","Metallic","Poinsettia"]);
 /* Color base aproximado por palabra (solo para el degradado provisional) */
 const WORD_HEX={pink:"#EE7FB1",magenta:"#D6317E",rose:"#E8578E",red:"#C22B33",rubi:"#A61E3C",autumn:"#9E2F3C",marsalla:"#9A5560",granate:"#7C2D3E",burgundy:"#6E1F35",salmon:"#F2A48B",orange:"#EE7A33",peach:"#F4A97F",moka:"#A98467",caramel:"#C9A26E",chocolate:"#7B5138",bronze:"#B07E52",silver:"#C9CDD4",gold:"#CBAD6C",yellow:"#EFD35C",butter:"#F2E4A6",olive:"#8A8B4E",lime:"#A9C93C",lemon:"#7FBF4C",electric:"#5FCF4C",emerald:"#1F8A57",turquoise:"#2FA8A3",moss:"#6D7F4C",aqua:"#8FD4CF",shoking:"#F04E98",royal:"#2C4CA8",winter:"#8FA8D8",black:"#3A3A44",purple:"#6A3E9E",violet:"#8455B8",lilac:"#C09FD8",lavander:"#B7A8DC",green:"#5F9E4C",blue:"#4C6CB8",dark:"#3A4A78",white:"#F2F1EA",brasil:"#CFCF4C",sunshine:"#F2C24C",fire:"#E85A2F",cherry:"#C2274C",orquid:"#C86AB8",baby:"#F4C2D8",hot:"#E8348E",fall:"#B5762F",summer:"#F2A44C",christmas:"#B5342F",easter:"#CDA8E0",spring:"#9ECF6A",patriotic:"#4C5CA8",st:"#3E8A4C",patrick:"#3E8A4C",crazy:"#C86AB8",day:"#8FA8D8",every:"#B0B4C4",glitter:"#CBB8DC",edge:"#8FBF6A"};
 function hexFor(words){
@@ -1677,17 +1678,22 @@ function viewPedir(){
   </div>`;
 }
 function viewCatalog(){
+  if(DB.ui.navHide===undefined){try{DB.ui.navHide=localStorage.getItem("si_navhide")==="1";}catch(e){DB.ui.navHide=false;}}
   const q=DB.ui.query.trim().toLowerCase();
   const cat=DB.ui.cat||"";
   const grp=DB.ui.group||"";
+  const navCount=DB.colors.filter(c=>c.active&&NAVIDAD_GROUPS.has(c.group)).length;
   let list=DB.colors.filter(c=>c.active);
+  if(DB.ui.navXmas){ list=list.filter(c=>NAVIDAD_GROUPS.has(c.group)); }
+  else {
   if(cat) list=list.filter(c=>c.cat===cat);
-  if(grp) list=list.filter(c=>c.group===grp);
+  if(grp) list=list.filter(c=>c.group===grp); }
   const SYN={azul:"blue",azules:"blue",rosado:"pink",rosa:"rose",rojo:"red",vino:"burgundy",vinotinto:"burgundy",salmon:"salmon",naranja:"orange",durazno:"peach",cafe:"moka",caramelo:"caramel",chocolate:"chocolate",bronce:"bronze",plata:"silver",plateado:"silver",dorado:"gold",oro:"gold",amarillo:"yellow",mantequilla:"butter",verde:"green",oliva:"olive",limon:"lemon",esmeralda:"emerald",turquesa:"turquoise",musgo:"moss",agua:"aqua",negro:"black",morado:"purple",violeta:"violet",lila:"lilac",lavanda:"lavander",blanca:"blanca",blanco:"blanca",natural:"natural",fucsia:"shoking",magenta:"magenta",granate:"granate",rubi:"rubi"};
   if(q){const qs=[q,...q.split(/\s+/).map(w=>SYN[w.normalize("NFD").replace(/[\u0300-\u036f]/g,"")]||null).filter(Boolean)];
     list=list.filter(c=>qs.some(t=>c.name.toLowerCase().includes(t)||c.code.toLowerCase().includes(t)||c.group.toLowerCase().includes(t)));}
   const groups=[...new Set(DB.colors.filter(c=>c.active&&(!cat||c.cat===cat)).map(c=>c.group))];
   return `
+  ${DB.ui.navHide?"":`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:linear-gradient(90deg,#1F6B4A,#2f7d59);color:#fff;border-radius:14px;padding:12px 14px;margin:0 0 14px"><span style="font-size:24px">🎄</span><div style="flex:1;min-width:150px"><b style="display:block;font-size:15px">Navidad en San Isidro</b><span style="font-size:13px;opacity:.9">Descubre los colores de temporada para tu negocio</span></div><button class="btn btn-sm" data-nav-xmas style="background:#9EE2BE;color:#14432f;font-weight:700;white-space:nowrap">Ver colores de Navidad →</button><button data-nav-hide aria-label="Cerrar" style="background:transparent;border:0;color:#fff;font-size:18px;cursor:pointer;opacity:.85;padding:4px;line-height:1">✕</button></div>`}
   <div class="catalog-tools">
     <div class="search-box">
       <span class="ico">·</span>
@@ -1696,14 +1702,15 @@ function viewCatalog(){
     <a class="btn btn-soft btn-sm" href="#/rapido">Pedido rápido</a>
   </div>
   <div class="chips" style="margin-bottom:12px">
-    <button class="chip ${cat===""?"on":""}" data-fam="">Todo el catálogo (${DB.colors.filter(c=>c.active).length})</button>
+    <button class="chip ${cat===""&&!DB.ui.navXmas?"on":""}" data-fam="">Todo el catálogo (${DB.colors.filter(c=>c.active).length})</button>
+    <button class="chip ${DB.ui.navXmas?"on":""}" data-nav-xmas style="border:1.5px solid #1F6B4A;color:#14432f;font-weight:600">🎄 Navidad (${navCount})</button>
     ${CATEGORIES.map(f=>`<button class="chip ${cat===f.key?"on":""}" data-fam="${f.key}">${f.name} (${DB.colors.filter(c=>c.active&&c.cat===f.key).length})</button>`).join("")}
     <select id="groupSel" class="chip" style="cursor:pointer;max-width:220px">
       <option value="">${cat==="tec"?"Todas las técnicas":cat==="ton"?"Todas las familias":"Familia / técnica…"}</option>
       ${groups.map(g=>`<option ${grp===g?"selected":""}>${g}</option>`).join("")}
     </select>
+    <button class="chip" data-open-custom style="border:1.5px solid var(--forest);color:var(--forest);font-weight:600" title="Pide un color que no está en el catálogo">✎ Color personalizado</button>
   </div>
-  <div class="color-grid" style="margin-bottom:14px">${customCard()}</div>
   ${list.length?`<div class="color-grid">${list.map(colorCard).join("")}</div>`:
     `<div class="card card-pad" style="text-align:center;padding:50px"><p style="font-size:17px;color:var(--ink-soft)">No encontramos colores con esa búsqueda.</p><button class="btn btn-soft btn-sm" style="margin-top:14px" data-clear-search>Limpiar búsqueda</button></div>`}
   `;
@@ -3066,7 +3073,7 @@ function exportOrders(){
    EVENTOS
    ============================================================ */
 document.addEventListener("click",async e=>{
-  const t=e.target.closest("[data-open-custom],[data-print-orden],[data-open-color],[data-close-modal],[data-add-modal],[data-q],[data-fav],[data-goto-cart],[data-step],[data-dp-day],[data-dp-nav],[data-cierre-toggle],[data-cierre-nav],[data-client-filter],[data-cq],[data-crm],[data-clear-search],[data-fam],[data-demo-client],[data-rm-receipt],[data-submit-order],[data-new-order],[data-repeat],[data-fav-add],[data-fav-rm],[data-qr-add],[data-qr-rm],[data-qr-cart],[data-sec],[data-logout],[data-open-order],[data-close-drawer],[data-act],[data-oid],[data-fact-ok],[data-dispatch],[data-client],[data-client-back],[data-col-edit],[data-col-new],[data-col-back],[data-col-save],[data-col-del],[data-col-more],[data-apply-base],[data-city-add],[data-city-rm],[data-export-general],[data-export-fact],[data-export-orders],[data-factura-pdf],[data-abono-add],[data-confirm-avail],[data-propose],[data-propose-send],[data-propose-close],[data-guide-save],[data-guide-edit],[data-mis-buscar],[data-mis-repeat],[data-toggle-fin],[data-menu-more],[data-goto-fact],[data-export-fact-one],[data-edit-order],[data-ed-add],[data-ed-rm],[data-ed-save],[data-ed-cancel],[data-notif-open],[data-notif-x],[data-goto-desp],[data-credit-paid],[data-client-credit],[data-export-mes],[data-except],[data-print],[data-reclamo-new],[data-reclamo-back],[data-reclamo-filter],[data-reclamo-save],[data-reclamo-act]");
+  const t=e.target.closest("[data-nav-xmas],[data-nav-hide],[data-open-custom],[data-print-orden],[data-open-color],[data-close-modal],[data-add-modal],[data-q],[data-fav],[data-goto-cart],[data-step],[data-dp-day],[data-dp-nav],[data-cierre-toggle],[data-cierre-nav],[data-client-filter],[data-cq],[data-crm],[data-clear-search],[data-fam],[data-demo-client],[data-rm-receipt],[data-submit-order],[data-new-order],[data-repeat],[data-fav-add],[data-fav-rm],[data-qr-add],[data-qr-rm],[data-qr-cart],[data-sec],[data-logout],[data-open-order],[data-close-drawer],[data-act],[data-oid],[data-fact-ok],[data-dispatch],[data-client],[data-client-back],[data-col-edit],[data-col-new],[data-col-back],[data-col-save],[data-col-del],[data-col-more],[data-apply-base],[data-city-add],[data-city-rm],[data-export-general],[data-export-fact],[data-export-orders],[data-factura-pdf],[data-abono-add],[data-confirm-avail],[data-propose],[data-propose-send],[data-propose-close],[data-guide-save],[data-guide-edit],[data-mis-buscar],[data-mis-repeat],[data-toggle-fin],[data-menu-more],[data-goto-fact],[data-export-fact-one],[data-edit-order],[data-ed-add],[data-ed-rm],[data-ed-save],[data-ed-cancel],[data-notif-open],[data-notif-x],[data-goto-desp],[data-credit-paid],[data-client-credit],[data-export-mes],[data-except],[data-print],[data-reclamo-new],[data-reclamo-back],[data-reclamo-filter],[data-reclamo-save],[data-reclamo-act]");
   if(!t)return;
   const d=t.dataset;
 
@@ -3101,8 +3108,10 @@ document.addEventListener("click",async e=>{
   if(d.dpDay!==undefined){if(!validDispatchDate(d.dpDay))return;const inp=$("#s_date");if(inp)inp.value=d.dpDay;DB.session.shipping=Object.assign(DB.session.shipping||{},{dispatchDate:d.dpDay});const f=t.closest(".field");if(f)f.classList.remove("invalid");dpRefresh();return;}
   if(d.dpNav!==undefined){const m=dpMonthShown(($("#s_date")||{}).value);m.setMonth(m.getMonth()+(+d.dpNav));DB.ui.dpMonth=isoLocal(m).slice(0,7);dpRefresh();return;}
   if(d.step!==undefined){DB.ui.checkStep=+d.step;track("checkout_step",{step:+d.step});go("/pedir");render();window.scrollTo(0,0);return;}
-  if(d.fam!==undefined){DB.ui.cat=d.fam;DB.ui.group="";render();return;}
-  if(d.clearSearch!==undefined){DB.ui.query="";DB.ui.cat="";DB.ui.group="";render();return;}
+  if(d.navXmas!==undefined){DB.ui.navXmas=true;DB.ui.cat="";DB.ui.group="";DB.ui.query="";render();window.scrollTo(0,0);return;}
+  if(d.navHide!==undefined){DB.ui.navHide=true;try{localStorage.setItem("si_navhide","1");}catch(e){}render();return;}
+  if(d.fam!==undefined){DB.ui.navXmas=false;DB.ui.cat=d.fam;DB.ui.group="";render();return;}
+  if(d.clearSearch!==undefined){DB.ui.navXmas=false;DB.ui.query="";DB.ui.cat="";DB.ui.group="";render();return;}
 
   /* --- carrito --- */
   if(d.cq!==undefined){const[ix,delta]=d.cq.split("|");const i=DB.session.cart[+ix];i.qty=Math.max(MIN_TALLOS_COLOR,i.qty+(+delta)*5);render();return;}
